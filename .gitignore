@@ -1,5 +1,4 @@
-__pycache__/
-*.py[cod]
+/target/
 
 # Runtime data: cookies, local storage and generated profiles
 profiles/

@@ -1,0 +1,6 @@
+# Pinned so the strict clippy gate (pedantic + nursery, see Cargo.toml)
+# is reproducible: a new clippy release cannot break CI unannounced.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

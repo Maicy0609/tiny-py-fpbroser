@@ -1,0 +1,42 @@
+[package]
+name = "tiny-fpbrowser"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Minimal fingerprint browser launcher for Windows and Linux (installed Chrome, CDP)"
+license = "Apache-2.0"
+repository = "https://github.com/Maicy0609/tiny-py-fpbroser"
+
+[[bin]]
+name = "fpbrowser"
+path = "src/main.rs"
+
+# Minimal dependencies by design: JSON, and HTTPS for the ipinfo lookup
+# (rustls with the ring provider; ureq's default aws-lc-rs needs NASM/CMake
+# to build on Windows, ring does not). The CDP WebSocket client, console,
+# registry and termios handling are hand-rolled on std + OS APIs.
+[dependencies]
+serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ureq = { version = "3", default-features = false, features = [
+    "gzip",
+    "rustls-no-provider",
+    "platform-verifier",
+    "socks-proxy",
+    "win-system-proxy",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[lints.rust]
+warnings = "deny"
+unsafe_code = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
