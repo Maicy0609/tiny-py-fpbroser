@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.artifact }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: fpbrowser-windows-x86_64.exe
+            binary: target/release/fpbrowser.exe
+            # Static CRT: no VC++ redistributable needed on the target.
+            rustflags: "-C target-feature=+crt-static"
+          - os: ubuntu-latest
+            artifact: fpbrowser-linux-x86_64
+            binary: target/release/fpbrowser
+            rustflags: ""
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install Rust (rust-toolchain.toml)
+        run: rustup show
+
+      - name: Build release binary
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --locked
+
+      - name: Smoke check
+        shell: bash
+        run: |
+          "./${{ matrix.binary }}" --help
+          cp "${{ matrix.binary }}" "${{ matrix.artifact }}"
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum fpbrowser-windows-x86_64.exe fpbrowser-linux-x86_64 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          notes="Minimal fingerprint browser launcher for Windows and Linux (Rust, CDP, no Playwright).
+
+          Binaries:
+          - \`fpbrowser-windows-x86_64.exe\` — Windows x64, static CRT
+          - \`fpbrowser-linux-x86_64\` — Linux x64 (including Arch AUR Chrome)
+
+          Requires Google Chrome or Chromium installed. Profiles from the
+          Python version (\`profiles/*.json\`, \`data/<name>/\`) work unchanged.
+          Verify downloads against \`SHA256SUMS.txt\`."
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              fpbrowser-windows-x86_64.exe fpbrowser-linux-x86_64 SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              fpbrowser-windows-x86_64.exe fpbrowser-linux-x86_64 SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" \
+              --notes "$notes" \
+              --verify-tag
+          fi

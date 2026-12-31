@@ -35,6 +35,10 @@ implementation and either OS.
 
 ## Usage
 
+Download a prebuilt binary from
+[Releases](https://github.com/Maicy0609/tiny-py-fpbroser/releases)
+(`fpbrowser-windows-x86_64.exe` / `fpbrowser-linux-x86_64`), or build it:
+
 ```sh
 cargo build --release
 ./target/release/fpbrowser
